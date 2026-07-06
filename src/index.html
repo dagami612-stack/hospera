@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>병원 재고 · 수술 원가 · 자동 발주 · 계획/분석 시스템</title>
+<style>
+  :root{
+    --bg:#eef1f8; --bg2:#e5eaf5; --card:#ffffff; --ink:#131a2b; --muted:#69738b;
+    --line:#e8ecf5; --line-soft:#eef1f8; --brand:#4b63f5; --brand-ink:#3446d6; --brand-soft:#eef1fe;
+    --ok:#0e9f6e; --warn:#d9930b; --danger:#e5484d; --purple:#7a5af8;
+    --ok-bg:#e6f6ef; --warn-bg:#fdf3e0; --danger-bg:#fdecec; --purple-bg:#efeafe;
+    --shadow-sm:0 1px 2px rgba(24,39,75,.05);
+    --shadow:0 1px 2px rgba(24,39,75,.04),0 6px 16px rgba(24,39,75,.06);
+    --shadow-lg:0 4px 12px rgba(24,39,75,.08),0 18px 48px rgba(24,39,75,.10);
+    --ring:0 0 0 3px rgba(75,99,245,.16);
+    --r-sm:9px; --r:13px; --r-lg:18px; --radius:13px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0f19; --bg2:#0e1422; --card:#151c2b; --ink:#e9eef8; --muted:#93a0b8;
+      --line:#243044; --line-soft:#1c2534; --brand:#6d86ff; --brand-ink:#8ea3ff; --brand-soft:#18203a;
+      --ok:#37d399; --warn:#f0bd4b; --danger:#ff6b70; --purple:#a58bff;
+      --ok-bg:#0f2a20; --warn-bg:#2a2310; --danger-bg:#2c1516; --purple-bg:#1d1738;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+      --shadow-lg:0 8px 24px rgba(0,0,0,.5),0 24px 60px rgba(0,0,0,.4);
+      --ring:0 0 0 3px rgba(109,134,255,.24);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+    background:
+      radial-gradient(1100px 520px at 88% -8%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 60%),
+      radial-gradient(900px 480px at -6% 4%, color-mix(in srgb, var(--purple) 10%, transparent), transparent 55%),
+      linear-gradient(180deg, var(--bg), var(--bg2));
+    background-attachment:fixed;min-height:100vh}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 18px 72px}
+  header.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;margin:6px 0 22px}
+  .title{display:flex;align-items:center;gap:13px}
+  .title .logo{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:21px;
+    background:linear-gradient(140deg, var(--brand), var(--purple));box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.25)}
+  .title h1{font-size:20px;margin:0;letter-spacing:-.025em;font-weight:750}
+  .title p{margin:3px 0 0;color:var(--muted);font-size:12.5px;letter-spacing:-.01em}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);color:var(--warn);
+    font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--warn) 22%,transparent)}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:650;
+    padding:9px 15px;border-radius:var(--r-sm);cursor:pointer;transition:transform .12s ease, box-shadow .15s, border-color .15s, color .15s, background .15s;white-space:nowrap;box-shadow:var(--shadow-sm)}
+  .btn:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--line));color:var(--brand);transform:translateY(-1px);box-shadow:var(--shadow)}
+  .btn:active{transform:translateY(0)}
+  .btn:focus-visible{outline:none;box-shadow:var(--ring)}
+  .btn.primary{background:linear-gradient(180deg, color-mix(in srgb,var(--brand) 92%, #fff), var(--brand));border-color:transparent;color:#fff}
+  .btn.primary:hover{color:#fff;box-shadow:var(--shadow-lg)}
+  .btn.purple{background:linear-gradient(180deg, color-mix(in srgb,var(--purple) 92%, #fff), var(--purple));border-color:transparent;color:#fff}
+  .btn.purple:hover{color:#fff;box-shadow:var(--shadow-lg)}
+  .btn.ghost{background:transparent;box-shadow:none}
+  .btn.sm{font-size:12px;padding:7px 12px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+  .tabs{display:flex;gap:3px;background:color-mix(in srgb,var(--card) 70%, transparent);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:20px;width:fit-content;box-shadow:var(--shadow);flex-wrap:wrap;backdrop-filter:blur(8px)}
+  .tab{border:none;background:transparent;color:var(--muted);font-size:13.5px;font-weight:650;padding:9px 17px;border-radius:10px;cursor:pointer;transition:.15s;letter-spacing:-.01em}
+  .tab:hover{color:var(--ink)}
+  .tab.on{background:linear-gradient(180deg, color-mix(in srgb,var(--brand) 92%, #fff), var(--brand));color:#fff;box-shadow:var(--shadow)}
+  .view{display:none;animation:fade .28s ease}
+  .view.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px 17px;box-shadow:var(--shadow);overflow:hidden;transition:transform .15s, box-shadow .15s}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand);opacity:.85}
+  .stat.alert::before{background:var(--danger)} .stat.good::before{background:var(--ok)}
+  .stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+  .stat .k{font-size:12px;color:var(--muted);font-weight:650;letter-spacing:-.01em}
+  .stat .v{font-size:24px;font-weight:760;letter-spacing:-.03em;margin-top:3px;font-variant-numeric:tabular-nums}
+  .stat.alert .v{color:var(--danger)} .stat.good .v{color:var(--ok)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);margin-bottom:22px;overflow:hidden}
+  .card h2{font-size:15px;margin:0;padding:16px 20px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;letter-spacing:-.02em;font-weight:700}
+  .card h2 .r{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .pad{padding:16px 18px}
+  .tbl-scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+  th,td{padding:12px 15px;text-align:left;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:750;background:color-mix(in srgb,var(--bg) 55%, var(--card));position:sticky;top:0}
+  tbody tr{transition:background .12s}
+  tbody tr:hover{background:color-mix(in srgb,var(--brand) 4%, transparent)}
+  tbody tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid transparent}
+  .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+  .pill.danger{background:var(--danger-bg);color:var(--danger)} .pill.purple{background:var(--purple-bg);color:var(--purple)}
+  .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;min-width:70px;margin-top:5px}
+  .bar > i{display:block;height:100%;border-radius:99px}
+  .rowbtn{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;border-radius:6px}
+  .rowbtn:hover{background:var(--bg);color:var(--brand)} .rowbtn.del:hover{color:var(--danger)}
+  .item-name{font-weight:600} .item-sub{font-size:11px;color:var(--muted)}
+  .empty{padding:34px;text-align:center;color:var(--muted);font-size:13px}
+  .log{font-size:12.5px;padding:6px 18px;border-bottom:1px solid var(--line);color:var(--muted);display:flex;gap:10px}
+  .log:last-child{border:none}
+  .log .t{color:var(--brand);font-weight:700;font-variant-numeric:tabular-nums;flex:none}
+
+  .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:18px}
+  .setcard{border:1px solid var(--line);border-radius:var(--r);padding:17px;background:linear-gradient(180deg, color-mix(in srgb,var(--card) 100%, transparent), color-mix(in srgb,var(--brand) 3%, var(--card)));box-shadow:var(--shadow-sm);transition:transform .15s, box-shadow .15s}
+  .setcard:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .setcard h3{margin:0 0 3px;font-size:15px;letter-spacing:-.02em;font-weight:720}
+  .setcard .kit{margin:10px 0;font-size:12.5px;color:var(--muted);max-height:120px;overflow:auto}
+  .setcard .kit div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .setcard .kit div:last-child{border:none}
+  .cost-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;font-size:13px}
+  .cost-row b{font-size:17px;font-variant-numeric:tabular-nums}
+  .cost-row.margin b{color:var(--ok)} .cost-row.margin.neg b{color:var(--danger)}
+  .setcard .acts{display:flex;gap:6px;margin-top:12px}
+  .setcard .acts .btn{flex:1;text-align:center;font-size:12.5px;padding:8px}
+
+  .plan-row{display:grid;grid-template-columns:1fr 90px 34px;gap:10px;align-items:center;margin-bottom:10px}
+  .plan-row select,.plan-row input{padding:9px 11px;font-size:13.5px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+
+  /* charts */
+  .chart-wrap{padding:16px 18px}
+  .chart-item{margin-bottom:20px}
+  .chart-item h4{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between}
+  .chart-item h4 span.sub{color:var(--muted);font-weight:500}
+  svg.spark{width:100%;height:70px;display:block}
+
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(12,17,30,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;animation:fade .2s ease}
+  .modal.on{display:flex}
+  .sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);width:100%;max-width:540px;padding:24px;max-height:92vh;overflow:auto;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+  .sheet h3{margin:0 0 18px;font-size:16.5px;letter-spacing:-.02em;font-weight:720}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+  .field input,.field select{width:100%;padding:10px 13px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:14px;background:var(--bg2);color:var(--ink);transition:border-color .15s, box-shadow .15s}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring);background:var(--card)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .sheet-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+  .note{font-size:12px;color:var(--muted);background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:4px}
+  .note b{color:var(--ink)}
+  .linerow{display:grid;grid-template-columns:1fr 80px 30px;gap:8px;align-items:center;margin-bottom:8px}
+  .linerow select,.linerow input{padding:8px 10px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  .xbtn{border:none;background:var(--danger-bg);color:var(--danger);border-radius:8px;cursor:pointer;padding:8px 0;font-weight:700}
+  .live-cost{background:var(--purple-bg);color:var(--purple);border-radius:10px;padding:11px 14px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+  .live-cost b{font-size:18px}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:8px}
+  footer code{background:var(--card);padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+
+  /* print PO */
+  #poArea{display:none}
+  @media print{
+    body *{visibility:hidden}
+    #poArea,#poArea *{visibility:visible}
+    #poArea{display:block;position:absolute;left:0;top:0;width:100%;padding:24px;color:#000;background:#fff}
+    .no-print{display:none}
+  }
+  .po-doc{border:1px solid #ddd;border-radius:12px;padding:22px;margin-bottom:20px;background:#fff;color:#111}
+  .po-doc h3{margin:0 0 4px;font-size:18px}
+  .po-doc .po-meta{font-size:12px;color:#555;margin-bottom:12px}
+  .po-doc table{min-width:0;width:100%}
+  .po-doc th,.po-doc td{border-bottom:1px solid #eee;padding:8px 10px;color:#111}
+  .po-doc .tot{text-align:right;font-weight:700;font-size:15px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="title">
+      <div class="logo">🏥</div>
+      <div>
+        <h1>병원 재고 · 수술 원가 · 발주 관리</h1>
+        <p>EMR 연동 · 수술 세트 원가 · 계획 기반 일괄 발주 · 사용추이 · 리포트</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span class="badge" title="EMR 연동은 모의(mock)로 시연됩니다">⚠︎ EMR: 데모</span>
+      <button class="btn ghost sm" id="btnReset">초기화</button>
+      <button class="btn sm" id="btnSync">🔄 EMR 동기화</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab on" data-view="inv">📦 재고 · 발주</button>
+    <button class="tab" data-view="surg">🔧 수술 원가</button>
+    <button class="tab" data-view="plan">📊 계획 · 분석</button>
+  </div>
+
+  <!-- ══════ 재고 · 발주 ══════ -->
+  <div class="view on" id="view-inv">
+    <section class="stats" id="statsInv"></section>
+    <section class="card">
+      <h2><span>📦 재고 현황</span>
+        <span style="display:flex;gap:8px;align-items:center"><span class="r" id="lastCheck"></span>
+        <button class="btn primary sm" id="btnAdd">+ 품목 추가</button></span></h2>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>품목</th><th class="num">단가(원)</th><th class="num">현재고</th><th>재고 수준</th>
+          <th class="num">주간 사용량</th><th class="num">발주점</th><th class="num">발주 수량</th><th>거래처</th><th>상태</th><th></th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <div class="empty" id="emptyItems" style="display:none">등록된 품목이 없습니다. <b>+ 품목 추가</b>로 시작하세요.</div>
+    </section>
+    <section class="card">
+      <h2><span>🧾 발주 내역</span>
+        <span style="display:flex;gap:8px">
+          <button class="btn sm" id="btnRunCheck">▶︎ 주간 점검 실행</button>
+          <button class="btn purple sm" id="btnGenPO">🖨 거래처별 발주서 생성</button>
+        </span></h2>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>발주일시</th><th>품목</th><th class="num">수량</th><th class="num">금액(원)</th><th>거래처</th><th>사유</th><th>상태</th></tr></thead>
+        <tbody id="orderRows"></tbody></table></div>
+      <div class="empty" id="emptyOrders">아직 발주 내역이 없습니다.</div>
+    </section>
+  </div>
+
+  <!-- ══════ 수술 원가 ══════ -->
+  <div class="view" id="view-surg">
+    <section class="stats" id="statsSurg"></section>
+    <section class="card">
+      <h2><span>🔧 수술별 물품 세트 &amp; 원가</span>
+        <button class="btn purple sm" id="btnAddSet">+ 수술 세트 추가</button></h2>
+      <div class="setgrid" id="setGrid"></div>
+      <div class="empty" id="emptySets" style="display:none">등록된 수술 세트가 없습니다.</div>
+    </section>
+    <section class="card">
+      <h2><span>🩺 수술 실시 내역</span><span class="r" id="surgMonthly"></span></h2>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>일시</th><th>수술</th><th class="num">소모품 원가</th><th class="num">수가</th><th class="num">마진</th><th class="num">원가율</th></tr></thead>
+        <tbody id="surgLogRows"></tbody></table></div>
+      <div class="empty" id="emptySurgLog">아직 수술 실시 기록이 없습니다.</div>
+    </section>
+  </div>
+
+  <!-- ══════ 계획 · 분석 ══════ -->
+  <div class="view" id="view-plan">
+    <section class="card">
+      <h2><span>📅 수술 계획 → 소요 물품 · 부족분 일괄 발주</span></h2>
+      <div class="pad">
+        <p class="item-sub" style="margin-top:0">예정된 수술과 건수를 넣으면, 세트를 합산해 <b>필요 물품과 현재고 부족분</b>을 계산합니다.</p>
+        <div id="planWrap"></div>
+        <button class="btn sm" id="btnAddPlan">+ 수술 예정 추가</button>
+      </div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>품목</th><th class="num">현재고</th><th class="num">소요량</th><th class="num">잔여</th><th class="num">부족분</th><th class="num">발주 필요액</th><th>판정</th></tr></thead>
+        <tbody id="planRows"></tbody></table></div>
+      <div class="pad" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <span id="planSummary" class="item-sub"></span>
+        <button class="btn purple" id="btnBulkOrder">📦 부족분 일괄 발주</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>📈 품목별 사용 추이</span><span class="r" id="trendNote">EMR 동기화·수술 기록이 쌓이면 그래프가 채워집니다</span></h2>
+      <div class="chart-wrap" id="charts"></div>
+      <div class="empty" id="emptyCharts" style="display:none">아직 사용 데이터가 없습니다. 🔄 EMR 동기화나 수술 기록을 실행하세요.</div>
+    </section>
+
+    <section class="card">
+      <h2><span>🗂 월별 원가 리포트</span>
+        <span style="display:flex;gap:8px;align-items:center">
+          <select id="repMonth" class="btn sm" style="padding-right:8px"></select>
+          <button class="btn sm" id="btnCsvInv">CSV: 재고</button>
+          <button class="btn sm" id="btnCsvSurg">CSV: 수술원가</button>
+          <button class="btn primary sm" id="btnPrintRep">🖨 인쇄</button>
+        </span></h2>
+      <div class="pad" id="repBody"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2><span>📋 시스템 로그</span><span class="r">최근 활동</span></h2>
+    <div id="logs"></div>
+  </section>
+
+  <footer>
+    데이터는 이 브라우저에만 저장됩니다(localStorage). 실제 운영 시 <code>syncFromEMR()</code>→EMR API,
+    <code>placeOrder()</code>→거래처 발주 API로 교체하고 주간 점검은 서버 스케줄러로 실행하세요.
+  </footer>
+</div>
+
+<!-- 인쇄용 발주서 영역 -->
+<div id="poArea"></div>
+
+<!-- 품목 모달 -->
+<div class="modal" id="modal"><div class="sheet">
+  <h3 id="modalTitle">품목 추가</h3>
+  <div class="field"><label>품목명</label><input id="f_name" placeholder="예: 26G 주사바늘"></div>
+  <div class="grid3">
+    <div class="field"><label>분류</label><select id="f_cat"><option>소모품</option><option>주사·수액</option><option>약제</option><option>드레싱·봉합</option><option>진단·검사</option><option>정형·재활</option><option>기타</option></select></div>
+    <div class="field"><label>단위</label><input id="f_unit" placeholder="EA"></div>
+    <div class="field"><label>단가(원)</label><input id="f_price" type="number" min="0" value="0"></div>
+  </div>
+  <div class="grid2"><div class="field"><label>현재고</label><input id="f_stock" type="number" min="0" value="0"></div>
+    <div class="field"><label>주간 평균 사용량</label><input id="f_usage" type="number" min="0" value="0"></div></div>
+  <div class="grid2"><div class="field"><label>발주점(미만이면 발주)</label><input id="f_reorder" type="number" min="0" value="0"></div>
+    <div class="field"><label>1회 발주 수량</label><input id="f_qty" type="number" min="1" value="0"></div></div>
+  <div class="field"><label>거래처</label><input id="f_supplier" placeholder="예: OO메디칼"></div>
+  <div class="note">💡 <b>단가</b>가 있어야 수술 원가·발주액이 계산됩니다.</div>
+  <div class="sheet-actions"><button class="btn ghost" id="btnCancel">취소</button><button class="btn primary" id="btnSave">저장</button></div>
+</div></div>
+
+<!-- 수술 세트 모달 -->
+<div class="modal" id="setModal"><div class="sheet">
+  <h3 id="setModalTitle">수술 세트 추가</h3>
+  <div class="field"><label>수술명</label><input id="s_name" placeholder="예: 무릎 관절경 수술"></div>
+  <div class="grid2">
+    <div class="field"><label>분류</label><select id="s_cat"><option>정형·관절</option><option>척추</option><option>일반</option><option>통증·시술</option><option>기타</option></select></div>
+    <div class="field"><label>수가/청구액(원, 선택)</label><input id="s_fee" type="number" min="0" value="0"></div>
+  </div>
+  <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin:6px 0 8px">사용 물품 세트</label>
+  <div id="lineWrap"></div>
+  <button class="btn sm" id="btnAddLine" style="margin-top:2px">+ 물품 추가</button>
+  <div class="live-cost" style="margin-top:14px"><span>예상 소모품 원가</span><b id="liveCost">0원</b></div>
+  <div class="sheet-actions"><button class="btn ghost" id="btnSetCancel">취소</button><button class="btn purple" id="btnSetSave">저장</button></div>
+</div></div>
+
+<script>
+const KEY='hosp-inv-v3';
+const $=s=>document.querySelector(s);
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+
+const seedItems=[
+  {id:1,name:'26G 주사바늘',cat:'주사·수액',unit:'EA',price:120,stock:180,usage:120,reorder:150,qty:500,supplier:'OO메디칼'},
+  {id:2,name:'생리식염수 100ml',cat:'주사·수액',unit:'bag',price:900,stock:64,usage:40,reorder:50,qty:120,supplier:'한신팜'},
+  {id:3,name:'멸균 거즈 4x4',cat:'드레싱·봉합',unit:'box',price:3500,stock:22,usage:15,reorder:20,qty:60,supplier:'클린메드'},
+  {id:4,name:'히알루론산 관절주사',cat:'정형·재활',unit:'EA',price:28000,stock:35,usage:22,reorder:40,qty:80,supplier:'바이오조인트'},
+  {id:5,name:'라텍스 장갑 M',cat:'소모품',unit:'box',price:6000,stock:9,usage:14,reorder:15,qty:50,supplier:'클린메드'},
+  {id:6,name:'봉합사 3-0',cat:'드레싱·봉합',unit:'EA',price:2200,stock:120,usage:30,reorder:40,qty:100,supplier:'수처메드'},
+  {id:7,name:'관절경 셰이버 블레이드',cat:'정형·재활',unit:'EA',price:85000,stock:14,usage:6,reorder:8,qty:20,supplier:'아스로텍'},
+];
+const seedSets=[
+  {id:101,name:'무릎 관절경 수술',cat:'정형·관절',fee:1350000,lines:[{itemId:7,qty:1},{itemId:2,qty:2},{itemId:3,qty:3},{itemId:5,qty:1},{itemId:6,qty:2},{itemId:1,qty:2}]},
+  {id:102,name:'히알루론산 관절주사(3회)',cat:'통증·시술',fee:180000,lines:[{itemId:4,qty:3},{itemId:1,qty:3},{itemId:5,qty:1}]},
+];
+
+let state=load();
+let planItems=[];
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.items)return s;}catch(e){}
+  return {items:seedItems.slice(),sets:seedSets.slice(),orders:[],surgLog:[],usageHist:[],logs:[],lastCheck:null};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+function log(msg){const d=new Date();const t=`${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;state.logs.unshift({t,msg});state.logs=state.logs.slice(0,60);}
+function p2(n){return String(n).padStart(2,'0');}
+function stamp(){const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;}
+function dayKey(){const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;}
+function ymNow(){const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}`;}
+function itemById(id){return state.items.find(i=>i.id==id);}
+function setCost(set){return set.lines.reduce((s,l)=>{const it=itemById(l.itemId);return s+(it?it.price*l.qty:0);},0);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function statusOf(it){if(it.stock<it.reorder)return{k:'danger',label:'발주 필요'};if(it.stock<it.reorder+it.usage)return{k:'warn',label:'주의'};return{k:'ok',label:'양호'};}
+
+/* 사용 이력 기록 (그래프용) */
+function recordUsage(itemId,qty){
+  if(qty<=0)return;const dk=dayKey();
+  let row=state.usageHist.find(h=>h.date===dk&&h.itemId==itemId);
+  if(row)row.qty+=qty; else state.usageHist.push({date:dk,itemId,qty});
+  state.usageHist=state.usageHist.slice(-500);
+}
+
+function render(){
+  renderInvStats();renderItems();renderOrders();
+  renderSurgStats();renderSets();renderSurgLog();
+  renderPlan();renderCharts();renderReport();
+  $('#logs').innerHTML=state.logs.length?state.logs.map(l=>`<div class="log"><span class="t">${l.t}</span><span>${esc(l.msg)}</span></div>`).join(''):'<div class="empty">활동 기록이 없습니다.</div>';
+  $('#lastCheck').textContent=state.lastCheck?`마지막 점검: ${state.lastCheck}`:'점검 이력 없음';
+  save();
+}
+
+function renderInvStats(){
+  const items=state.items;
+  const need=items.filter(i=>i.stock<i.reorder).length;
+  const warn=items.filter(i=>statusOf(i).k==='warn').length;
+  const val=items.reduce((s,i)=>s+i.price*i.stock,0);
+  $('#statsInv').innerHTML=[['총 품목',items.length+' 건',''],['발주 필요',need+' 건',need>0?'alert':''],['주의 품목',warn+' 건',''],['재고 자산가치',won(val)+'원','']]
+    .map(([k,v,cls])=>`<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+}
+function renderItems(){
+  const rows=$('#rows');if(!state.items.length){rows.innerHTML='';$('#emptyItems').style.display='block';return;}$('#emptyItems').style.display='none';
+  rows.innerHTML=state.items.map(it=>{const st=statusOf(it);const cap=Math.max(it.reorder+it.qty,it.stock,1);const pct=Math.min(100,Math.round(it.stock/cap*100));const col=st.k==='danger'?'var(--danger)':st.k==='warn'?'var(--warn)':'var(--ok)';
+    return `<tr><td><div class="item-name">${esc(it.name)}</div><div class="item-sub">${esc(it.cat)}</div></td>
+      <td class="num">${won(it.price)}</td><td class="num"><b>${won(it.stock)}</b> <span class="item-sub">${esc(it.unit)}</span></td>
+      <td><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></td>
+      <td class="num">${won(it.usage)}</td><td class="num">${won(it.reorder)}</td><td class="num">${won(it.qty)}</td>
+      <td>${esc(it.supplier||'-')}</td><td><span class="pill ${st.k}">${st.label}</span></td>
+      <td><button class="rowbtn" data-edit="${it.id}">수정</button><button class="rowbtn del" data-del="${it.id}">삭제</button></td></tr>`;}).join('');
+}
+function renderOrders(){
+  const or=$('#orderRows');if(!state.orders.length){or.innerHTML='';$('#emptyOrders').style.display='block';return;}$('#emptyOrders').style.display='none';
+  or.innerHTML=state.orders.map(o=>`<tr><td>${o.date}</td><td>${esc(o.name)}</td><td class="num">${won(o.qty)} ${esc(o.unit)}</td><td class="num">${won(o.amount)}</td><td>${esc(o.supplier||'-')}</td><td class="item-sub">${esc(o.reason)}</td><td><span class="pill ${o.status==='입고완료'?'ok':'warn'}">${o.status}</span></td></tr>`).join('');
+}
+function renderSurgStats(){
+  const ym=ymNow();const mine=state.surgLog.filter(s=>s.date.startsWith(ym));
+  const cost=mine.reduce((s,x)=>s+x.cost,0),fee=mine.reduce((s,x)=>s+(x.fee||0),0),margin=fee-cost;
+  $('#statsSurg').innerHTML=[['이달 수술 건수',mine.length+' 건',''],['이달 소모품 원가',won(cost)+'원',''],['이달 청구액',won(fee)+'원',''],['이달 마진',won(margin)+'원',margin>=0?'good':'alert']]
+    .map(([k,v,cls])=>`<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  $('#surgMonthly').textContent=`이달 누적 ${mine.length}건 · 원가 ${won(cost)}원`;
+}
+function renderSets(){
+  const g=$('#setGrid');if(!state.sets.length){g.innerHTML='';$('#emptySets').style.display='block';return;}$('#emptySets').style.display='none';
+  g.innerHTML=state.sets.map(set=>{const cost=setCost(set),fee=set.fee||0,margin=fee-cost,rate=fee>0?Math.round(cost/fee*100):null;
+    const kit=set.lines.map(l=>{const it=itemById(l.itemId);return it?`<div><span>${esc(it.name)} ×${l.qty}</span><span>${won(it.price*l.qty)}원</span></div>`:'';}).join('')||'<div class="item-sub">물품 없음</div>';
+    return `<div class="setcard"><h3>${esc(set.name)}</h3><div class="item-sub"><span class="pill purple">${esc(set.cat)}</span> ${rate!==null?`원가율 ${rate}%`:''}</div>
+      <div class="kit">${kit}</div><div class="cost-row"><span>소모품 원가</span><b>${won(cost)}원</b></div>
+      ${fee>0?`<div class="cost-row"><span>수가</span><b>${won(fee)}원</b></div><div class="cost-row margin ${margin<0?'neg':''}"><span>마진</span><b>${won(margin)}원</b></div>`:''}
+      <div class="acts"><button class="btn purple" data-perform="${set.id}">🩺 수술 기록</button><button class="btn" data-editset="${set.id}">수정</button><button class="btn ghost" data-delset="${set.id}">삭제</button></div></div>`;}).join('');
+}
+function renderSurgLog(){
+  const b=$('#surgLogRows');if(!state.surgLog.length){b.innerHTML='';$('#emptySurgLog').style.display='block';return;}$('#emptySurgLog').style.display='none';
+  b.innerHTML=state.surgLog.map(s=>{const margin=(s.fee||0)-s.cost;const rate=s.fee>0?Math.round(s.cost/s.fee*100)+'%':'-';
+    return `<tr><td>${s.date}</td><td>${esc(s.name)}</td><td class="num">${won(s.cost)}원</td><td class="num">${s.fee?won(s.fee)+'원':'-'}</td><td class="num" style="color:${margin<0?'var(--danger)':'var(--ok)'}">${s.fee?won(margin)+'원':'-'}</td><td class="num">${rate}</td></tr>`;}).join('');
+}
+
+/* ── 계획 → 소요/부족 계산 ── */
+function planRequirement(){
+  const req={};
+  planItems.forEach(p=>{const set=state.sets.find(s=>s.id==p.setId);if(!set)return;set.lines.forEach(l=>{req[l.itemId]=(req[l.itemId]||0)+l.qty*p.count;});});
+  return req;
+}
+function renderPlan(){
+  const wrap=$('#planWrap');
+  if(!planItems.length)planItems=state.sets[0]?[{setId:state.sets[0].id,count:1}]:[];
+  wrap.innerHTML=planItems.map((p,i)=>`<div class="plan-row">
+    <select data-pset="${i}">${state.sets.map(s=>`<option value="${s.id}" ${s.id==p.setId?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+    <input type="number" min="1" value="${p.count}" data-pcount="${i}">
+    <button class="xbtn" data-rmplan="${i}">×</button></div>`).join('')||'<div class="item-sub" style="margin-bottom:8px">수술 예정을 추가하세요.</div>';
+  const req=planRequirement();const ids=Object.keys(req);
+  const body=$('#planRows');let totalShort=0,totalCost=0;
+  if(!ids.length){body.innerHTML='';$('#planSummary').textContent='';}
+  else{
+    body.innerHTML=ids.map(id=>{const it=itemById(id);if(!it)return '';const need=req[id];const rem=it.stock-need;const short=Math.max(0,-rem);
+      // 부족분은 발주 수량(qty) 배수로 올림
+      const lots=short>0?Math.ceil(short/(it.qty||short)):0;const orderQty=lots*(it.qty||0);const cost=orderQty*it.price;
+      if(short>0){totalShort++;totalCost+=cost;}
+      return `<tr><td>${esc(it.name)}</td><td class="num">${won(it.stock)}</td><td class="num">${won(need)}</td>
+        <td class="num" style="color:${rem<0?'var(--danger)':'inherit'}">${won(rem)}</td>
+        <td class="num">${short>0?won(short):'-'}</td><td class="num">${short>0?won(cost):'-'}</td>
+        <td>${short>0?`<span class="pill danger">발주 ${won(orderQty)}${esc(it.unit)}</span>`:'<span class="pill ok">충분</span>'}</td></tr>`;}).join('');
+    $('#planSummary').textContent=totalShort>0?`부족 품목 ${totalShort}종 · 예상 발주액 ${won(totalCost)}원`:'모든 물품 재고 충분 ✅';
+  }
+}
+function bulkOrder(){
+  const req=planRequirement();let placed=0;
+  Object.keys(req).forEach(id=>{const it=itemById(id);if(!it)return;const short=req[id]-it.stock;
+    if(short>0){const lots=Math.ceil(short/(it.qty||short));const orderQty=lots*(it.qty||short);
+      state.orders.unshift({date:stamp(),name:it.name,qty:orderQty,unit:it.unit,amount:orderQty*it.price,supplier:it.supplier,reason:`수술 계획 소요 대비 ${short} 부족`,status:'발주완료'});
+      it.stock+=orderQty;placed++;log(`계획 발주 → ${it.name} ${orderQty}${it.unit} · ${won(orderQty*it.price)}원`);}});
+  log(placed?`수술 계획 기반 일괄 발주 ${placed}건`:'계획 대비 부족 품목 없음 — 발주 없음');
+  render();alert(placed?`${placed}건 발주가 생성되었습니다. [재고·발주] 탭에서 확인하세요.`:'부족한 물품이 없어 발주하지 않았습니다.');
+}
+
+/* ── 그래프 (SVG spark) ── */
+function renderCharts(){
+  const c=$('#charts');
+  const byItem={};state.usageHist.forEach(h=>{(byItem[h.itemId]=byItem[h.itemId]||[]).push(h);});
+  const ids=Object.keys(byItem);
+  if(!ids.length){c.innerHTML='';$('#emptyCharts').style.display='block';return;}$('#emptyCharts').style.display='none';
+  // 최근 소비 상위 6개
+  const ranked=ids.map(id=>({id,total:byItem[id].reduce((s,h)=>s+h.qty,0)})).sort((a,b)=>b.total-a.total).slice(0,6);
+  c.innerHTML=ranked.map(r=>{
+    const it=itemById(r.id);if(!it)return '';
+    const days=[...byItem[r.id]].sort((a,b)=>a.date<b.date?-1:1);
+    const vals=days.map(d=>d.qty);const max=Math.max(...vals,1);const n=vals.length;
+    const W=560,H=60,gap=n>1?W/(n-1):0;
+    const pts=vals.map((v,i)=>`${(i*gap).toFixed(1)},${(H-(v/max)*H).toFixed(1)}`).join(' ');
+    const area=`0,${H} ${pts} ${(W).toFixed(1)},${H}`;
+    return `<div class="chart-item"><h4><span>${esc(it.name)}</span><span class="sub">누적 소비 ${won(r.total)}${esc(it.unit)} · 최근 ${n}일</span></h4>
+      <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <polyline points="${area}" fill="var(--brand)" opacity="0.12" stroke="none"/>
+        <polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>
+      </svg></div>`;}).join('');
+}
+
+/* ── 리포트 & CSV ── */
+function monthsAvailable(){
+  const set=new Set([ymNow()]);state.surgLog.forEach(s=>set.add(s.date.slice(0,7)));state.orders.forEach(o=>set.add(o.date.slice(0,7)));
+  return [...set].sort().reverse();
+}
+function renderReport(){
+  const sel=$('#repMonth');const months=monthsAvailable();
+  const cur=sel.value&&months.includes(sel.value)?sel.value:months[0];
+  sel.innerHTML=months.map(m=>`<option ${m===cur?'selected':''}>${m}</option>`).join('');
+  const surg=state.surgLog.filter(s=>s.date.startsWith(cur));
+  const ord=state.orders.filter(o=>o.date.startsWith(cur));
+  const cost=surg.reduce((s,x)=>s+x.cost,0),fee=surg.reduce((s,x)=>s+(x.fee||0),0);
+  const purchase=ord.reduce((s,o)=>s+o.amount,0);
+  // 수술별 집계
+  const byName={};surg.forEach(s=>{const r=byName[s.name]=byName[s.name]||{cnt:0,cost:0,fee:0};r.cnt++;r.cost+=s.cost;r.fee+=s.fee||0;});
+  const rows=Object.entries(byName).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="num">${r.cnt}</td><td class="num">${won(r.cost)}</td><td class="num">${won(r.fee)}</td><td class="num" style="color:${r.fee-r.cost<0?'var(--danger)':'var(--ok)'}">${won(r.fee-r.cost)}</td></tr>`).join('')||'<tr><td colspan="5" class="item-sub">해당 월 수술 기록 없음</td></tr>';
+  $('#repBody').innerHTML=`
+    <div class="stats" style="margin-bottom:14px">
+      <div class="stat"><div class="k">${cur} 수술 건수</div><div class="v">${surg.length} 건</div></div>
+      <div class="stat"><div class="k">소모품 원가</div><div class="v">${won(cost)}원</div></div>
+      <div class="stat"><div class="k">청구액(수가)</div><div class="v">${won(fee)}원</div></div>
+      <div class="stat ${fee-cost>=0?'good':'alert'}"><div class="k">마진</div><div class="v">${won(fee-cost)}원</div></div>
+    </div>
+    <div class="tbl-scroll"><table><thead><tr><th>수술</th><th class="num">건수</th><th class="num">원가</th><th class="num">수가</th><th class="num">마진</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="item-sub" style="margin-top:10px">이달 발주 총액: <b>${won(purchase)}원</b> (${ord.length}건)</p>`;
+}
+function downloadCSV(fname,rows){
+  const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=fname;a.click();URL.revokeObjectURL(a.href);log(`CSV 내보내기 — ${fname}`);
+}
+function csvInv(){downloadCSV(`재고_${dayKey()}.csv`,[['품목','분류','단위','단가','현재고','재고금액','주간사용량','발주점','발주수량','거래처','상태'],
+  ...state.items.map(i=>[i.name,i.cat,i.unit,i.price,i.stock,i.price*i.stock,i.usage,i.reorder,i.qty,i.supplier,statusOf(i).label])]);}
+function csvSurg(){const m=$('#repMonth').value||ymNow();downloadCSV(`수술원가_${m}.csv`,[['일시','수술','소모품원가','수가','마진','원가율(%)'],
+  ...state.surgLog.filter(s=>s.date.startsWith(m)).map(s=>[s.date,s.name,s.cost,s.fee||0,(s.fee||0)-s.cost,s.fee>0?Math.round(s.cost/s.fee*100):''])]);}
+
+/* ── 거래처별 발주서 (인쇄) ── */
+function genPO(){
+  const pending=state.orders.filter(o=>o.status==='발주완료');
+  if(!pending.length){alert('발주완료 상태의 내역이 없습니다. 먼저 주간 점검이나 계획 발주를 실행하세요.');return;}
+  const bySup={};pending.forEach(o=>{(bySup[o.supplier||'거래처 미지정']=bySup[o.supplier||'거래처 미지정']||[]).push(o);});
+  const area=$('#poArea');
+  area.innerHTML=`<div class="no-print" style="text-align:right;margin-bottom:12px"><button class="btn" onclick="window.print()">🖨 인쇄</button> <button class="btn" onclick="document.getElementById('poArea').style.display='none'">닫기</button></div>`+
+    Object.entries(bySup).map(([sup,list])=>{const tot=list.reduce((s,o)=>s+o.amount,0);
+      return `<div class="po-doc"><h3>발주서 — ${esc(sup)}</h3><div class="po-meta">발행일: ${dayKey()} · 발주 병원: (병원명 입력) · 문서번호: PO-${Date.now().toString().slice(-6)}</div>
+        <table><thead><tr><th>품목</th><th style="text-align:right">수량</th><th style="text-align:right">단가</th><th style="text-align:right">금액</th></tr></thead>
+        <tbody>${list.map(o=>{const it=state.items.find(i=>i.name===o.name);const price=it?it.price:Math.round(o.amount/o.qty);
+          return `<tr><td>${esc(o.name)}</td><td style="text-align:right">${won(o.qty)} ${esc(o.unit)}</td><td style="text-align:right">${won(price)}원</td><td style="text-align:right">${won(o.amount)}원</td></tr>`;}).join('')}</tbody></table>
+        <div class="tot">합계: ${won(tot)}원</div></div>`;}).join('');
+  area.style.display='block';area.scrollIntoView({behavior:'smooth'});log('거래처별 발주서 생성');
+}
+
+/* ── EMR 동기화(모의) : 소비를 이력에 기록 ── */
+function syncFromEMR(){
+  let touched=0;
+  state.items.forEach(it=>{const used=Math.max(0,Math.round(it.usage*(0.6+Math.random()*0.8)));if(used>0){it.stock=Math.max(0,it.stock-used);recordUsage(it.id,used);touched++;}});
+  log(`EMR 사용량 동기화 — ${touched}개 품목 소비 반영`);render();
+}
+function runWeeklyCheck(){
+  state.lastCheck=stamp();let placed=0;
+  state.items.forEach(it=>{if(it.stock<it.reorder){placeOrder(it);it.stock+=it.qty;placed++;}});
+  log(placed?`주간 점검 — ${placed}건 자동 발주`:'주간 점검 — 발주 대상 없음');render();
+}
+function placeOrder(it){state.orders.unshift({date:stamp(),name:it.name,qty:it.qty,unit:it.unit,amount:it.price*it.qty,supplier:it.supplier,reason:`재고 ${it.stock} < 발주점 ${it.reorder}`,status:'발주완료'});log(`자동 발주 → ${it.name} ${it.qty}${it.unit} · ${won(it.price*it.qty)}원`);}
+
+function performSurgery(id){
+  const set=state.sets.find(s=>s.id==id);if(!set)return;
+  const short=[];set.lines.forEach(l=>{const it=itemById(l.itemId);if(it&&it.stock<l.qty)short.push(`${it.name}(재고 ${it.stock}/필요 ${l.qty})`);});
+  if(short.length&&!confirm(`⚠️ 재고 부족:\n- ${short.join('\n- ')}\n\n그래도 기록할까요?`))return;
+  set.lines.forEach(l=>{const it=itemById(l.itemId);if(it){const use=Math.min(it.stock,l.qty);it.stock-=use;recordUsage(it.id,l.qty);}});
+  const cost=setCost(set);state.surgLog.unshift({date:stamp(),name:set.name,cost,fee:set.fee||0});state.surgLog=state.surgLog.slice(0,200);
+  log(`수술 기록 — ${set.name} · 원가 ${won(cost)}원`);render();
+}
+
+/* 품목 모달 */
+let editId=null;
+function openModal(it){editId=it?it.id:null;$('#modalTitle').textContent=it?'품목 수정':'품목 추가';
+  const v=(id,val)=>$(id).value=val;v('#f_name',it?it.name:'');$('#f_cat').value=it?it.cat:'소모품';v('#f_unit',it?it.unit:'EA');
+  v('#f_price',it?it.price:0);v('#f_stock',it?it.stock:0);v('#f_usage',it?it.usage:0);v('#f_reorder',it?it.reorder:0);v('#f_qty',it?it.qty:0);v('#f_supplier',it?it.supplier:'');$('#modal').classList.add('on');}
+function saveItem(){const o={name:$('#f_name').value.trim()||'(무제목)',cat:$('#f_cat').value,unit:$('#f_unit').value.trim()||'EA',price:+$('#f_price').value||0,stock:+$('#f_stock').value||0,usage:+$('#f_usage').value||0,reorder:+$('#f_reorder').value||0,qty:+$('#f_qty').value||0,supplier:$('#f_supplier').value.trim()};
+  if(editId){Object.assign(itemById(editId),o);log(`품목 수정 — ${o.name}`);}else{o.id=Date.now();state.items.push(o);log(`품목 추가 — ${o.name}`);}$('#modal').classList.remove('on');render();}
+
+/* 세트 모달 */
+let editSetId=null,draftLines=[];
+function itemOptions(sel){return state.items.map(it=>`<option value="${it.id}" ${it.id==sel?'selected':''}>${esc(it.name)} (${won(it.price)}원)</option>`).join('');}
+function renderLines(){$('#lineWrap').innerHTML=draftLines.map((l,i)=>`<div class="linerow"><select data-line="${i}">${itemOptions(l.itemId)}</select><input type="number" min="1" value="${l.qty}" data-qty="${i}"><button class="xbtn" data-rmline="${i}">×</button></div>`).join('')||'<div class="item-sub" style="margin-bottom:8px">물품을 추가하세요.</div>';updateLiveCost();}
+function updateLiveCost(){const c=draftLines.reduce((s,l)=>{const it=itemById(l.itemId);return s+(it?it.price*l.qty:0);},0);$('#liveCost').textContent=won(c)+'원';}
+function openSetModal(set){editSetId=set?set.id:null;$('#setModalTitle').textContent=set?'수술 세트 수정':'수술 세트 추가';$('#s_name').value=set?set.name:'';$('#s_cat').value=set?set.cat:'정형·관절';$('#s_fee').value=set?(set.fee||0):0;draftLines=set?set.lines.map(l=>({...l})):(state.items[0]?[{itemId:state.items[0].id,qty:1}]:[]);renderLines();$('#setModal').classList.add('on');}
+function saveSet(){const clean=draftLines.filter(l=>l.itemId&&l.qty>0);const o={name:$('#s_name').value.trim()||'(무제목 수술)',cat:$('#s_cat').value,fee:+$('#s_fee').value||0,lines:clean};
+  if(editSetId){Object.assign(state.sets.find(s=>s.id==editSetId),o);log(`수술 세트 수정 — ${o.name}`);}else{o.id=Date.now();state.sets.push(o);log(`수술 세트 추가 — ${o.name}`);}$('#setModal').classList.remove('on');planItems=[];render();}
+
+/* 이벤트 */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');const v=t.dataset.view;
+  ['inv','surg','plan'].forEach(x=>$('#view-'+x).classList.toggle('on',x===v));});
+$('#btnAdd').onclick=()=>openModal(null);$('#btnCancel').onclick=()=>$('#modal').classList.remove('on');$('#btnSave').onclick=saveItem;
+$('#btnSync').onclick=syncFromEMR;$('#btnRunCheck').onclick=runWeeklyCheck;$('#btnGenPO').onclick=genPO;
+$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('on');};
+$('#btnAddSet').onclick=()=>openSetModal(null);$('#btnSetCancel').onclick=()=>$('#setModal').classList.remove('on');$('#btnSetSave').onclick=saveSet;
+$('#btnAddLine').onclick=()=>{if(!state.items[0]){alert('먼저 품목을 등록하세요.');return;}draftLines.push({itemId:state.items[0].id,qty:1});renderLines();};
+$('#setModal').onclick=e=>{if(e.target.id==='setModal')$('#setModal').classList.remove('on');};
+$('#lineWrap').addEventListener('change',e=>{const li=e.target.dataset.line,qi=e.target.dataset.qty;if(li!==undefined)draftLines[li].itemId=+e.target.value;if(qi!==undefined)draftLines[qi].qty=Math.max(1,+e.target.value||1);updateLiveCost();});
+$('#lineWrap').addEventListener('click',e=>{const r=e.target.dataset.rmline;if(r!==undefined){draftLines.splice(r,1);renderLines();}});
+$('#rows').onclick=e=>{const ed=e.target.dataset.edit,dl=e.target.dataset.del;if(ed)openModal(itemById(ed));if(dl){const it=itemById(dl);if(confirm(`'${it.name}' 삭제할까요?`)){state.items=state.items.filter(i=>i.id!=dl);log(`품목 삭제 — ${it.name}`);render();}}};
+$('#setGrid').onclick=e=>{const p=e.target.dataset.perform,ed=e.target.dataset.editset,dl=e.target.dataset.delset;if(p)performSurgery(p);if(ed)openSetModal(state.sets.find(s=>s.id==ed));if(dl){const s=state.sets.find(s=>s.id==dl);if(confirm(`'${s.name}' 세트를 삭제할까요?`)){state.sets=state.sets.filter(x=>x.id!=dl);planItems=[];log(`수술 세트 삭제 — ${s.name}`);render();}}};
+$('#planWrap').addEventListener('change',e=>{const si=e.target.dataset.pset,ci=e.target.dataset.pcount;if(si!==undefined)planItems[si].setId=+e.target.value;if(ci!==undefined)planItems[ci].count=Math.max(1,+e.target.value||1);renderPlan();});
+$('#planWrap').addEventListener('click',e=>{const r=e.target.dataset.rmplan;if(r!==undefined){planItems.splice(r,1);renderPlan();}});
+$('#btnAddPlan').onclick=()=>{if(!state.sets[0]){alert('먼저 수술 세트를 등록하세요.');return;}planItems.push({setId:state.sets[0].id,count:1});renderPlan();};
+$('#btnBulkOrder').onclick=bulkOrder;
+$('#repMonth').onchange=renderReport;$('#btnCsvInv').onclick=csvInv;$('#btnCsvSurg').onclick=csvSurg;$('#btnPrintRep').onclick=()=>window.print();
+$('#btnReset').onclick=()=>{if(confirm('모든 데이터를 초기화할까요?')){localStorage.removeItem(KEY);state=load();planItems=[];log('데이터 초기화');render();}};
+
+if(!state.logs.length)log('시스템 시작 — 데모 데이터 로드됨');
+render();
+</script>
+</body>
+</html>
