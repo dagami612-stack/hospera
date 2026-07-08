@@ -2,8 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>병원 재고 · 수술 원가 · 자동 발주 · 계획/분석 시스템</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hospera · 병원 재고관리</title>
+<meta name="theme-color" content="#4b63f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0f19" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hospera">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%234b63f5'/%3E%3Ctext x='90' y='122' font-size='96' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3E%EB%B3%91%3C/text%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#eef1f8; --bg2:#e5eaf5; --card:#ffffff; --ink:#131a2b; --muted:#69738b;
@@ -226,6 +234,41 @@
   .assist-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 18px;border-top:1px solid var(--line-soft)}
   .sup-input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 9px;font-size:12.5px}
   .sup-input:focus{outline:none;box-shadow:var(--ring)}
+
+  /* ══ 카메라 스캔 오버레이 ══ */
+  .cam-overlay{position:fixed;inset:0;z-index:200;background:rgba(6,10,20,.86);display:none;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(6px)}
+  .cam-overlay.on{display:flex}
+  .cam-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);width:min(460px,100%);overflow:hidden}
+  .cam-box h3{margin:0;padding:15px 18px;font-size:15px;border-bottom:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center}
+  .cam-view{position:relative;background:#000;aspect-ratio:4/3;display:grid;place-items:center}
+  .cam-view video{width:100%;height:100%;object-fit:cover}
+  .cam-reticle{position:absolute;inset:18% 12%;border:2px solid var(--brand);border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.28);pointer-events:none}
+  .cam-status{padding:12px 18px;font-size:13px;color:var(--muted)}
+  .cam-status b{color:var(--ok)} .cam-status.err b{color:var(--danger)}
+  .cam-acts{display:flex;gap:8px;padding:0 18px 16px}
+  .cam-acts .btn{flex:1;justify-content:center;text-align:center}
+
+  /* ══ AI 어시스턴트 ══ */
+  .ai-out{white-space:pre-wrap;font-size:13px;line-height:1.6;padding:14px 18px;border-top:1px solid var(--line-soft);color:var(--ink)}
+  .ai-out .item-sub{white-space:normal}
+  .ai-empty{padding:16px 18px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line-soft)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid color-mix(in srgb,var(--brand) 40%,transparent);border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ══ 모바일 반응형 개선 ══ */
+  @media(max-width:600px){
+    .wrap{padding:16px 12px 84px}
+    header.top{gap:10px}
+    .title h1{font-size:17px} .title p{display:none}
+    .tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{white-space:nowrap;flex:none}
+    .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat .v{font-size:20px}
+    .toolbar .btn span{display:inline}
+    .card h2{font-size:14px;padding:14px 15px}
+    .quick .btn{min-width:calc(50% - 5px)}
+  }
 </style>
 </head>
 <body>
@@ -263,8 +306,11 @@
     <p class="greet" id="homeGreet"></p>
     <section class="stats" id="statsHome"></section>
     <section class="card assist">
-      <h2><span>🤖 발주 어시스턴트</span><span class="r" id="assistR"></span></h2>
+      <h2><span>🤖 발주 어시스턴트</span>
+        <span style="display:flex;gap:8px;align-items:center"><span class="r" id="assistR"></span>
+        <button class="btn sm" id="btnAiAnalyze">🧠 Claude AI 심층 분석</button></span></h2>
       <div id="assistBody"></div>
+      <div id="aiOut" class="ai-empty" style="display:none"></div>
     </section>
     <div class="home-grid">
       <section class="card">
@@ -377,7 +423,12 @@
         <h2><span>⌨︎ 바코드 스캔 입출고</span></h2>
         <div class="pad">
           <p class="item-sub" style="margin-top:0">바코드를 스캔(또는 입력)하고 수량을 넣으면 즉시 입고/출고됩니다. USB 바코드 리더는 자동으로 입력창에 값을 넣어줍니다.</p>
-          <div class="field"><label>바코드</label><input id="scanCode" placeholder="바코드 스캔 또는 입력 후 Enter"></div>
+          <div class="field"><label>바코드</label>
+            <div style="display:flex;gap:8px">
+              <input id="scanCode" placeholder="바코드 스캔 또는 입력 후 Enter" style="flex:1">
+              <button class="btn sm" id="btnCamScan" title="카메라로 바코드 스캔">📷 카메라</button>
+            </div>
+          </div>
           <div id="scanMatch" class="scan-match">품목 대기 중…</div>
           <div class="grid3" style="margin-top:10px">
             <div class="field" style="margin:0"><label>수량</label><input id="scanQty" type="number" min="1" value="1"></div>
@@ -494,7 +545,8 @@
           <select id="repMonth" class="btn sm" style="padding-right:8px"></select>
           <button class="btn sm" id="btnCsvInv">CSV: 재고</button>
           <button class="btn sm" id="btnCsvSurg">CSV: 수술원가</button>
-          <button class="btn primary sm" id="btnPrintRep">🖨 인쇄</button>
+          <button class="btn sm" id="btnPrintRep">🖨 인쇄</button>
+          <button class="btn purple sm" id="btnPdfRep">📄 PDF로 저장</button>
         </span></h2>
       <div class="pad" id="repBody"></div>
     </section>
@@ -542,6 +594,26 @@
     </section>
 
     <section class="card">
+      <h2><span>🧠 Claude AI 어시스턴트</span></h2>
+      <div class="pad">
+        <p class="item-sub" style="margin-top:0">재고·유효기한·수술원가 데이터를 Claude에 보내 자연어 인사이트를 받습니다. 홈 화면의 <b>🧠 Claude AI 심층 분석</b>에서 실행됩니다.
+        <br>⚠️ 데모/개인용: API 키가 브라우저에 저장되고 요청 시 노출됩니다. 실제 운영에서는 서버(백엔드) 프록시로 호출하세요.</p>
+        <div class="grid2">
+          <div class="field"><label>Anthropic API Key</label><input id="aiKey" type="password" placeholder="sk-ant-..."></div>
+          <div class="field"><label>모델</label><select id="aiModel">
+            <option value="claude-opus-4-8">Claude Opus 4.8 (권장)</option>
+            <option value="claude-sonnet-5">Claude Sonnet 5 (빠름·저비용)</option>
+            <option value="claude-haiku-4-5">Claude Haiku 4.5 (초경량)</option>
+          </select></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="btnAiSave">저장</button>
+          <span id="aiState" class="item-sub"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
       <h2><span>🚚 거래처 관리</span><button class="btn purple sm" id="btnAddSup">+ 거래처 추가</button></h2>
       <div class="tbl-scroll"><table>
         <thead><tr><th>거래처명</th><th>담당자</th><th>연락처</th><th>이메일</th><th class="num">리드타임(일)</th><th class="num">품목수</th><th></th></tr></thead>
@@ -576,6 +648,16 @@
     데이터는 이 브라우저에만 저장됩니다(localStorage). 실제 운영 시 <code>syncFromEMR()</code>→EMR API,
     <code>placeOrder()</code>→거래처 발주 API로 교체하고 주간 점검은 서버 스케줄러로 실행하세요.
   </footer>
+</div>
+
+<!-- 카메라 바코드 스캔 오버레이 -->
+<div class="cam-overlay" id="camOverlay">
+  <div class="cam-box">
+    <h3><span>📷 바코드 카메라 스캔</span><button class="rowbtn" id="camClose" style="font-size:16px">✕</button></h3>
+    <div class="cam-view"><video id="camVideo" playsinline muted></video><div class="cam-reticle"></div></div>
+    <div class="cam-status" id="camStatus">카메라 준비 중…</div>
+    <div class="cam-acts"><button class="btn" id="camCancel" style="flex:1">닫기</button></div>
+  </div>
 </div>
 
 <!-- 인쇄용 발주서 영역 -->
@@ -1411,12 +1493,117 @@ $('#btnExport').onclick=exportData;
 $('#btnImport').onclick=()=>{if(!can('settings'))return alert('권한이 없습니다.');$('#importFile').click();};
 $('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)importData(f);e.target.value='';});
 
+/* ── 카메라 바코드 스캔 (네이티브 BarcodeDetector) ── */
+let camStream=null,camRAF=null,camDet=null;
+async function openCam(){
+  const ov=$('#camOverlay'),st=$('#camStatus');ov.classList.add('on');st.className='cam-status';st.textContent='카메라 준비 중…';
+  if(!('BarcodeDetector' in window)){st.className='cam-status err';st.innerHTML='이 브라우저는 <b>BarcodeDetector</b>를 지원하지 않습니다. Chrome/Edge(Android·데스크톱)에서 이용하세요. 그동안은 USB 리더나 직접 입력을 사용하세요.';return;}
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){st.className='cam-status err';st.textContent='카메라 API 사용 불가 — https 또는 localhost에서 실행하세요(file://에서는 카메라가 차단됩니다).';return;}
+  try{
+    camDet=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code','itf']});
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    const v=$('#camVideo');v.srcObject=camStream;await v.play();
+    st.textContent='바코드를 사각형 안에 비춰주세요…';scanLoop();
+  }catch(e){st.className='cam-status err';st.textContent='카메라 접근 실패: '+e.message+' (권한 허용/보안 컨텍스트를 확인하세요)';}
+}
+async function scanLoop(){
+  const v=$('#camVideo');if(!camStream||!v||!camDet)return;
+  try{const codes=await camDet.detect(v);
+    if(codes&&codes.length){const code=String(codes[0].rawValue||'').trim();
+      if(code){$('#camStatus').innerHTML='✓ 인식: <b>'+esc(code)+'</b>';
+        $('#scanCode').value=code;closeCam();scanLookup();const q=$('#scanQty');if(q)q.focus();
+        log('카메라 바코드 인식 — '+code);return;}}
+  }catch(e){/* 프레임 미준비 등은 무시하고 다음 프레임 시도 */}
+  camRAF=requestAnimationFrame(scanLoop);
+}
+function closeCam(){$('#camOverlay').classList.remove('on');if(camRAF)cancelAnimationFrame(camRAF);camRAF=null;
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}}
+
+/* ── Claude AI 어시스턴트 (브라우저 fetch → Anthropic Messages API) ── */
+const AICFG=KEY+':ai';
+function aiCfg(){try{return JSON.parse(localStorage.getItem(AICFG))||{};}catch(e){return {};}}
+function saveAiCfg(){const c={key:$('#aiKey').value.trim(),model:$('#aiModel').value};localStorage.setItem(AICFG,JSON.stringify(c));
+  $('#aiState').textContent=c.key?'✓ 저장됨':'키를 입력하세요';$('#aiState').style.color=c.key?'var(--ok)':'var(--muted)';log('Claude AI 설정 저장');}
+function initAiFields(){const c=aiCfg();if($('#aiKey'))$('#aiKey').value=c.key||'';if($('#aiModel')&&c.model)$('#aiModel').value=c.model;
+  if($('#aiState')){$('#aiState').textContent=c.key?'✓ 저장됨':'';$('#aiState').style.color='var(--ok)';}}
+function buildAiContext(){
+  const rec=assistantRecs();const expiry=rec.expiry;
+  const short=state.items.filter(i=>i.stock<i.reorder).map(i=>`- ${i.name}: 현재고 ${won(i.stock)}${i.unit}, 발주점 ${won(i.reorder)}, 주간사용 ${won(i.usage)}, 거래처 ${i.supplier||'-'}, 리드타임 ${leadTimeOf(i)}일`);
+  const ltRisk=rec.orders.filter(o=>!o.below).map(o=>`- ${o.it.name}: 잔여 ${o.dl}일 < 리드타임 ${o.lt}일 (소진 위험)`);
+  const exp=expiry.map(e=>`- ${e.it.name} 로트 ${e.l.lotNo} ${won(e.l.qty)}${e.it.unit} 만료 ${e.l.expiry} (${e.st.label})`);
+  const ym=ymNow();const mSurg=state.surgLog.filter(s=>s.date.startsWith(ym));
+  const cost=mSurg.reduce((s,x)=>s+x.cost,0),fee=mSurg.reduce((s,x)=>s+(x.fee||0),0);
+  const invVal=state.items.reduce((s,i)=>s+i.price*i.stock,0);
+  return [`병원: ${state.tenant.name} · 오늘: ${dayKey()}`,
+    `총 품목 ${state.items.length}개 · 재고 자산가치 ${won(invVal)}원`,
+    `이달(${ym}) 수술 ${mSurg.length}건 · 소모품원가 ${won(cost)}원 · 청구 ${won(fee)}원 · 마진 ${won(fee-cost)}원`,
+    ``,`■ 발주점 미만 (${short.length}건):`,...(short.length?short:['- 없음']),
+    ``,`■ 리드타임 내 소진 위험 (${ltRisk.length}건):`,...(ltRisk.length?ltRisk:['- 없음']),
+    ``,`■ 유효기한 임박·만료 (30일 내, ${exp.length}건):`,...(exp.length?exp:['- 없음']),
+    ``,`위 데이터를 근거로, 지금 우선순위가 높은 재고 조치와 잠재 리스크를 정리해 주세요.`].join('\n');
+}
+async function askClaude(){
+  const c=aiCfg(),out=$('#aiOut');out.style.display='block';
+  if(!c.key){out.className='ai-empty';out.textContent='먼저 [설정 › Claude AI 어시스턴트]에서 API 키를 입력·저장하세요.';goView('settings');return;}
+  out.className='ai-out';out.innerHTML='<span class="spin"></span>Claude가 재고 상황을 분석 중입니다…';
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:c.model||'claude-opus-4-8',max_tokens:1024,
+        system:'당신은 병원 재고관리 전문가입니다. 제공된 재고·유효기한·발주·수술원가 데이터만 근거로, 한국어로 간결하고 실행 가능한 조언을 하세요. 가장 시급한 조치부터 불릿으로 정리하고, 데이터에 없는 내용을 지어내지 마세요.',
+        messages:[{role:'user',content:buildAiContext()}]})});
+    if(!res.ok){const t=await res.text();throw new Error('HTTP '+res.status+' — '+t.slice(0,240));}
+    const j=await res.json();
+    const text=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim()||'(응답이 비어 있습니다)';
+    out.className='ai-out';out.textContent=text;log('Claude AI 심층 분석 완료');
+  }catch(e){out.className='ai-out err';
+    out.innerHTML='<b style="color:var(--danger)">분석 실패</b> — '+esc(e.message)+
+      '<br><span class="item-sub">file://로 열면 API 호출이 차단될 수 있습니다. 로컬 서버(예: <code>python -m http.server</code>)나 배포 URL에서 실행하고, 키·잔액을 확인하세요.</span>';}
+}
+
+/* ── 월별 리포트 PDF (인쇄 대화상자에서 "PDF로 저장") ── */
+function genReportPDF(){
+  const m=$('#repMonth').value||ymNow();
+  const surg=state.surgLog.filter(s=>s.date.startsWith(m)),ord=state.orders.filter(o=>String(o.date).startsWith(m));
+  const cost=surg.reduce((s,x)=>s+x.cost,0),fee=surg.reduce((s,x)=>s+(x.fee||0),0),purchase=ord.reduce((s,o)=>s+o.amount,0);
+  const byName={};surg.forEach(s=>{const r=byName[s.name]=byName[s.name]||{cnt:0,cost:0,fee:0};r.cnt++;r.cost+=s.cost;r.fee+=s.fee||0;});
+  const rows=Object.entries(byName).map(([n,r])=>`<tr><td>${esc(n)}</td><td style="text-align:right">${r.cnt}</td><td style="text-align:right">${won(r.cost)}원</td><td style="text-align:right">${won(r.fee)}원</td><td style="text-align:right">${won(r.fee-r.cost)}원</td></tr>`).join('')||'<tr><td colspan="5">해당 월 수술 기록 없음</td></tr>';
+  const area=$('#poArea');
+  area.innerHTML=`<div class="no-print" style="text-align:right;margin-bottom:12px"><button class="btn" onclick="window.print()">📄 PDF/인쇄</button> <button class="btn" onclick="document.getElementById('poArea').style.display='none'">닫기</button></div>
+    <div class="po-doc"><h3>${esc(state.tenant.name||'병원')} — 월별 원가 리포트</h3>
+    <div class="po-meta">기간: ${m} · 발행일: ${dayKey()} · 문서번호: RPT-${m.replace('-','')}</div>
+    <table><thead><tr><th>구분</th><th style="text-align:right">값</th></tr></thead><tbody>
+      <tr><td>수술 건수</td><td style="text-align:right">${surg.length} 건</td></tr>
+      <tr><td>소모품 원가</td><td style="text-align:right">${won(cost)}원</td></tr>
+      <tr><td>청구액(수가)</td><td style="text-align:right">${won(fee)}원</td></tr>
+      <tr><td>마진</td><td style="text-align:right">${won(fee-cost)}원</td></tr>
+      <tr><td>발주 총액</td><td style="text-align:right">${won(purchase)}원 (${ord.length}건)</td></tr>
+    </tbody></table>
+    <h3 style="margin-top:18px;font-size:15px">수술별 집계</h3>
+    <table><thead><tr><th>수술</th><th style="text-align:right">건수</th><th style="text-align:right">원가</th><th style="text-align:right">수가</th><th style="text-align:right">마진</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="tot">합계 마진: ${won(fee-cost)}원</div>
+    <p style="font-size:11px;color:#666;margin-top:16px">Hospera 병원 재고관리 · 인쇄 대화상자에서 대상을 "PDF로 저장"으로 선택하세요.</p></div>`;
+  area.style.display='block';area.scrollIntoView({behavior:'smooth'});setTimeout(()=>window.print(),350);log('월별 리포트 PDF 생성');
+}
+
+/* 카메라·AI·PDF 이벤트 바인딩 */
+$('#btnCamScan').onclick=openCam;$('#camClose').onclick=closeCam;$('#camCancel').onclick=closeCam;
+$('#camOverlay').addEventListener('click',e=>{if(e.target.id==='camOverlay')closeCam();});
+$('#btnAiSave').onclick=saveAiCfg;$('#btnAiAnalyze').onclick=askClaude;
+$('#btnPdfRep').onclick=genReportPDF;
+initAiFields();
+
 function boot(){$('#login').classList.add('hide');render();const t=document.querySelector('.tab.on');if(t){}}
 $('#btnReset').onclick=()=>{if(confirm('모든 데이터를 초기화할까요?')){localStorage.removeItem(KEY);state=load();planItems=[];log('데이터 초기화');render();}};
 
 if(!state.logs.length)log('시스템 시작 — 데모 데이터 로드됨');
 render();
 if(currentUser&&state.users.some(u=>u.id===currentUser.id))boot(); else showLogin();
+
+/* PWA: 서비스 워커 등록 (http/https에서만; file://·미지원 환경은 조용히 건너뜀) */
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>
